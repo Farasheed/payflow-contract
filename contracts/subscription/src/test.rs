@@ -13567,3 +13567,30 @@ fn a_contract_upgraded_from_before_the_timelock_uses_the_default_delay() {
     });
     assert_eq!(w.sub.min_fee_delay(), 51_840);
 }
+
+#[test]
+fn due_mandates_and_is_due_agree_across_states() {
+    let w = world();
+    let plan_id = w.plan();
+    let user = w.subscriber(100_000);
+    let id = w
+        .sub
+        .subscribe(&user, &plan_id, &w.token, &0, &0, &None::<Address>);
+
+    // Happy path: a fresh mandate is due and listed.
+    assert!(w.sub.is_due(&id));
+    assert!(w.sub.due_mandates(&w.merchant, &0, &u32::MAX).contains(id));
+
+    // Cancelled mandates are neither due nor listed.
+    w.sub.cancel(&user, &id);
+    assert!(!w.sub.is_due(&id));
+    assert!(!w.sub.due_mandates(&w.merchant, &0, &u32::MAX).contains(id));
+
+    // A second mandate reaches its cap and completes: not due, not listed.
+    let id2 = w
+        .sub
+        .subscribe(&user, &plan_id, &w.token, &1, &0, &None::<Address>);
+    w.sub.charge(&w.keeper, &id2);
+    assert!(!w.sub.is_due(&id2));
+    assert!(!w.sub.due_mandates(&w.merchant, &0, &u32::MAX).contains(id2));
+}
